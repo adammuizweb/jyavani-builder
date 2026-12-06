@@ -2,7 +2,7 @@
 
 Visual drag-and-drop builder for [Jyavani CMS](https://github.com/adammuizweb/jyavani). Works with articles, pages, and themes.
 
-![Version](https://img.shields.io/badge/version-3.4.1-blue)
+![Version](https://img.shields.io/badge/version-3.5.0-blue)
 ![PHP](https://img.shields.io/badge/PHP-%3E%3D8.1-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -11,6 +11,7 @@ Visual drag-and-drop builder for [Jyavani CMS](https://github.com/adammuizweb/jy
 - **WYSIWYG iframe canvas** with inline text editing
 - **Public-shell preview** with the active theme header and footer shown muted and noninteractive
 - **Section > Row > Column > Element** hierarchy (Divi-style)
+- **Active/inactive node status** - retain draft structure while omitting inactive branches from public HTML and CSS
 - **24 element types**: heading, richtext, image, button, icon, spacer, divider, video, accordion, profile quote, tabs, counter, countdown, gallery, carousel, card, testimonial, pricing, iconbox, published preset, posts grid, form, HTML, shortcode
 - **Drag-and-drop** palette with pointer-based cross-iframe DnD
 - **Responsive controls** — per-device settings for desktop, tablet, mobile

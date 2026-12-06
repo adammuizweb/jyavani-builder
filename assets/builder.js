@@ -275,16 +275,17 @@
   // ───────────────────────── Mutations ─────────────────────────
   function makeElement(type) {
     var def = S.registry[type] || {};
-    return { id: uid('e'), type: type, settings: clone(def.defaults || {}) };
+    return { id: uid('e'), active: true, type: type, settings: clone(def.defaults || {}) };
   }
 
   function makeColumn(width) {
-    return { id: uid('c'), settings: { width: { d: width || 100 } }, elements: [] };
+    return { id: uid('c'), active: true, settings: { width: { d: width || 100 } }, elements: [] };
   }
 
   function makeRow(widths) {
     return {
       id: uid('r'),
+      active: true,
       settings: { gap: 20 },
       cols: (widths || [100]).map(function (w) { return makeColumn(w); }),
     };
@@ -296,6 +297,7 @@
     for (var i = 0; i < n; i++) rows.push(makeRow(widths));
     return {
       id: uid('s'),
+      active: true,
       settings: {
         layout: 'boxed',
         padding: { d: { t: 80, b: 80, l: 24, r: 24, unit: 'px' }, m: { t: 48, b: 48, l: 16, r: 16, unit: 'px' } },
@@ -1285,6 +1287,7 @@
   }
 
   function renderElementAdvancedPanel(node) {
+    panelBody.appendChild(renderNodeStatus(node));
     panelBody.appendChild(styleAccordion('Targeting', node, [
       { key: 'class', label: 'CSS Class', type: 'text' },
       { key: 'css_id', label: 'CSS ID (anchor)', type: 'text' }
@@ -1335,6 +1338,48 @@
     b.style.flex = '1';
     b.addEventListener('click', fn);
     return b;
+  }
+
+  function renderNodeStatus(node) {
+    var active = node.active !== false;
+    var card = document.createElement('div');
+    card.className = 'jvb-status-card' + (active ? '' : ' is-inactive');
+    var head = document.createElement('div');
+    head.className = 'jvb-status-card__head';
+    var title = document.createElement('strong');
+    title.textContent = 'Status';
+    var badge = document.createElement('span');
+    badge.className = 'jvb-status-badge';
+    badge.textContent = active ? 'Active' : 'Inactive';
+    head.appendChild(title);
+    head.appendChild(badge);
+
+    var toggle = document.createElement('label');
+    toggle.className = 'jvb-toggle jvb-status-toggle';
+    var text = document.createElement('span');
+    text.textContent = active ? 'Shown on public pages' : 'Hidden from public pages';
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = active;
+    input.setAttribute('aria-label', 'Active on public pages');
+    var control = document.createElement('span');
+    control.className = 'jvb-switch';
+    input.addEventListener('change', function () {
+      pushUndo();
+      node.active = input.checked;
+      markDirty(true);
+      refreshFrame();
+      renderPanel();
+    });
+    toggle.appendChild(text);
+    toggle.appendChild(input);
+    toggle.appendChild(control);
+    var note = document.createElement('p');
+    note.textContent = 'Inactive nodes stay editable here but are omitted with all descendants from public HTML and CSS.';
+    card.appendChild(head);
+    card.appendChild(toggle);
+    card.appendChild(note);
+    return card;
   }
 
   function renderHideOn(node) {
@@ -1409,6 +1454,7 @@
       panelBody.appendChild(renderField({ key: 'align', label: 'Text Align', type: 'align', devices: true }, node));
       panelBody.appendChild(renderField({ key: 'valign', label: 'Vertical Align', type: 'select', options: { '': 'Top', 'center': 'Middle', 'end': 'Bottom', 'space-between': 'Space Between' } }, node));
     } else {
+      panelBody.appendChild(renderNodeStatus(node));
       panelBody.appendChild(renderField({ key: 'class', label: 'CSS Class', type: 'text' }, node));
       panelBody.appendChild(renderField({ key: 'css_id', label: 'CSS ID (anchor)', type: 'text' }, node));
       panelBody.appendChild(renderHideOn(node));
@@ -1434,6 +1480,7 @@
       panelBody.appendChild(renderField({ key: 'padding', label: 'Padding', type: 'spacing4', devices: true }, node));
       panelBody.appendChild(renderField({ key: 'margin', label: 'Margin', type: 'spacing4', devices: true, allow_auto: true }, node));
     } else {
+      panelBody.appendChild(renderNodeStatus(node));
       panelBody.appendChild(renderField({ key: 'class', label: 'CSS Class', type: 'text' }, node));
       panelBody.appendChild(renderField({ key: 'css_id', label: 'CSS ID (anchor)', type: 'text' }, node));
     }
@@ -1449,7 +1496,7 @@
   function migrateV2toV3(layout) {
     (layout.sections || []).forEach(function (sec) {
       if (!sec.rows && sec.columns) {
-        sec.rows = [{ id: uid('r'), settings: { gap: 20 }, cols: sec.columns }];
+        sec.rows = [{ id: uid('r'), active: true, settings: { gap: 20 }, cols: sec.columns }];
         delete sec.columns;
       }
     });
@@ -1518,8 +1565,9 @@
       var shapes = { none: 'None', wave: 'Wave', tilt: 'Tilt', curve: 'Curve', triangle: 'Triangle', zigzag: 'Zigzag' };
        panelBody.appendChild(renderShapeField(node, 'shape_top', 'Top Shape', shapes));
        panelBody.appendChild(renderShapeField(node, 'shape_bottom', 'Bottom Shape', shapes));
-     } else {
-       panelBody.appendChild(renderField({ key: 'class', label: 'CSS Class', type: 'text' }, node));
+    } else {
+      panelBody.appendChild(renderNodeStatus(node));
+      panelBody.appendChild(renderField({ key: 'class', label: 'CSS Class', type: 'text' }, node));
        panelBody.appendChild(renderField({ key: 'css_id', label: 'CSS ID (anchor)', type: 'text' }, node));
        panelBody.appendChild(renderField({ key: 'aria_labelledby', label: 'ARIA labelled by ID', type: 'text' }, node));
        panelBody.appendChild(renderField({ key: 'custom_css', label: 'CSS declarations', type: 'textarea' }, node));
@@ -1956,6 +2004,7 @@
     for (var i = 0; i < layout.sections.length; i++) {
       if (!Array.isArray(layout.sections[i].rows)) { toast('Invalid section #' + (i + 1) + ' (missing rows)', true); return; }
     }
+    if (!normalizeActivityTree(layout)) { toast('Node status must be true or false', true); return; }
     var slugs = {}, invalidIdentity = false;
     eachPresetElement(layout, function (element) {
       var settings = element.settings || {};

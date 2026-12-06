@@ -38,8 +38,13 @@
       var chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'jvb-chip';
-      chip.textContent = labelOf(node);
-      chip.title = 'Select ' + labelOf(node);
+      var ownActive = node.getAttribute('data-jvb-active') !== 'false';
+      var effectiveActive = node.getAttribute('data-jvb-effective-active') !== 'false';
+      var status = effectiveActive ? '' : (ownActive ? ' · Inactive (parent)' : ' · Inactive');
+      chip.textContent = labelOf(node) + status;
+      if (!effectiveActive) chip.classList.add('jvb-chip--inactive');
+      if (!ownActive) chip.classList.add('jvb-chip--own-inactive');
+      chip.title = 'Select ' + labelOf(node) + (status ? status.replace(' · ', ' - ') : '');
       chip.setAttribute('aria-label', chip.title);
       node.insertBefore(chip, node.firstChild);
 

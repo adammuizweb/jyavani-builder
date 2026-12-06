@@ -1,11 +1,11 @@
 <?php
-// /plugins/jyavani-builder/plugin.php — Jy Builder v3.4.1
+// /plugins/jyavani-builder/plugin.php — Jy Builder v3.5.0
 declare(strict_types=1);
 
 // Loaded on every request (admin + frontend) via plugin_load_active(). No context guard here —
 // guards belong in the admin page files.
 
-const JVB_VERSION = '3.4.1';
+const JVB_VERSION = '3.5.0';
 const JVB_LAYOUT_VERSION = 2;
 const JVB_SETTINGS_TOKENS_KEY = 'jvb_design_tokens';
 const JVB_DYNAMIC_ACCESS_MIGRATED_KEY = 'jvb_dynamic_access_migrated';
@@ -21,6 +21,42 @@ function jvb_empty_layout(): array {
     return ['v' => JVB_LAYOUT_VERSION, 'settings' => ['custom_css' => ''], 'sections' => []];
 }
 
+function jvb_node_is_active(array $node): bool {
+    return !array_key_exists('active', $node) || $node['active'] === true;
+}
+
+function jvb_layout_activity_is_valid($raw): bool {
+    $value = is_string($raw) ? json_decode($raw, true) : $raw;
+    if (!is_array($value)) return false;
+
+    $walk = static function (array $node) use (&$walk): bool {
+        if (array_key_exists('active', $node) && !is_bool($node['active'])) return false;
+        foreach (['sections', 'rows', 'cols', 'elements'] as $key) {
+            if (!array_key_exists($key, $node)) continue;
+            if (!is_array($node[$key])) return false;
+            foreach ($node[$key] as $child) {
+                if (!is_array($child) || !$walk($child)) return false;
+            }
+        }
+        return true;
+    };
+    return $walk($value);
+}
+
+function jvb_normalize_layout_node(array $node): array {
+    $node['active'] = jvb_node_is_active($node);
+    if (!isset($node['settings']) || !is_array($node['settings'])) $node['settings'] = [];
+    foreach (['rows', 'cols', 'elements'] as $key) {
+        if (!isset($node[$key]) || !is_array($node[$key])) continue;
+        $children = [];
+        foreach ($node[$key] as $child) {
+            if (is_array($child)) $children[] = jvb_normalize_layout_node($child);
+        }
+        $node[$key] = $children;
+    }
+    return $node;
+}
+
 function jvb_normalize_layout($raw): array {
     $layout = is_string($raw) ? json_decode($raw, true) : $raw;
     if (!is_array($layout)) return jvb_empty_layout();
@@ -29,11 +65,18 @@ function jvb_normalize_layout($raw): array {
     $layout['v'] = JVB_LAYOUT_VERSION;
     // v2 → v3 migration: section.columns → section.rows[0].cols
     foreach ($layout['sections'] as &$sec) {
+        if (!is_array($sec)) continue;
         if (!isset($sec['rows']) && isset($sec['columns']) && is_array($sec['columns'])) {
-            $sec['rows'] = [['id' => jvb_uid('r'), 'settings' => ['gap' => 20], 'cols' => $sec['columns']]];
+            $sec['rows'] = [['id' => jvb_uid('r'), 'active' => true, 'settings' => ['gap' => 20], 'cols' => $sec['columns']]];
             unset($sec['columns']);
         }
     }
+    unset($sec);
+    $sections = [];
+    foreach ($layout['sections'] as $sec) {
+        if (is_array($sec)) $sections[] = jvb_normalize_layout_node($sec);
+    }
+    $layout['sections'] = $sections;
     return $layout;
 }
 
@@ -398,8 +441,14 @@ function jvb_get_template(PDO $pdo, int $id): ?array {
     return is_array($row) ? $row : null;
 }
 
+function jvb_normalize_template_layout($raw, string $type): array {
+    $value = is_string($raw) ? json_decode($raw, true) : $raw;
+    if (!is_array($value)) return $type === 'page' ? jvb_empty_layout() : [];
+    return $type === 'page' ? jvb_normalize_layout($value) : jvb_normalize_layout_node($value);
+}
+
 function jvb_save_template(PDO $pdo, string $title, string $type, $layout, ?int $uid = null, ?int $id = null): int {
-    $layout = jvb_normalize_layout($layout);
+    $layout = jvb_normalize_template_layout($layout, $type);
     $ownsTransaction = !$pdo->inTransaction();
     if ($ownsTransaction) $pdo->beginTransaction();
     try {

@@ -242,7 +242,7 @@
 .jvb-token-chip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 
 .jvb-toggle { display: flex; align-items: center; justify-content: space-between; }
-.jvb-toggle input { display: none; }
+.jvb-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .jvb-toggle .jvb-switch {
   width: 38px; height: 22px; border-radius: 999px; background: #cbd5e1; position: relative; cursor: pointer; flex: none;
   transition: background .15s;
@@ -253,6 +253,15 @@
 }
 .jvb-toggle input:checked + .jvb-switch { background: #2563eb; }
 .jvb-toggle input:checked + .jvb-switch::after { left: 18px; }
+.jvb-toggle input:focus-visible + .jvb-switch { outline: 3px solid rgba(37,99,235,.3); outline-offset: 2px; }
+
+.jvb-status-card { margin-bottom: 14px; padding: 11px; border: 1px solid #bbf7d0; border-radius: 9px; background: #f0fdf4; }
+.jvb-status-card.is-inactive { border-color: #fecdd3; background: #fff1f2; }
+.jvb-status-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: #334155; font-size: 12px; }
+.jvb-status-badge { padding: 2px 7px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+.jvb-status-card.is-inactive .jvb-status-badge { background: #ffe4e6; color: #be123c; }
+.jvb-status-toggle > span:first-child { color: #334155; font-size: 11.5px; font-weight: 600; }
+.jvb-status-card > p { margin: 9px 0 0; color: #64748b; font-size: 10.5px; line-height: 1.45; }
 
 .jvb-align-btns { display: flex; gap: 4px; }
 .jvb-align-btns button {

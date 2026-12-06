@@ -21,7 +21,7 @@ try {
 $plugin = (string)file_get_contents($root . '/plugin.php');
 
 $check(($manifest['requires']['jyavani'] ?? null) === '>=2.3.160', 'manifest requires the public Content Preset rendering API');
-$check(($manifest['version'] ?? null) === '3.4.1' && str_contains($plugin, "const JVB_VERSION = '3.4.1'"), 'manifest and runtime declare the 3.4.1 candidate');
+$check(($manifest['version'] ?? null) === '3.5.0' && str_contains($plugin, "const JVB_VERSION = '3.5.0'"), 'manifest and runtime declare the 3.5.0 candidate');
 $permissionKeys = array_column($manifest['permissions'] ?? [], 'key');
 sort($permissionKeys);
 $expectedKeys = [
@@ -163,11 +163,18 @@ $check(str_contains($render, "\$prop === 'margin'")
     'generic styling validates auto margins, max widths, and responsive border widths');
 
 $check(str_contains($ajax, "!== 'POST'") && str_contains($ajax, 'jvb_csrf_ok()'), 'JSON mutations require POST and CSRF');
+$check(str_contains($ajax, 'jvb_layout_activity_is_valid($raw)')
+    && str_contains($ajax, "'Invalid node activity value'")
+    && str_contains($plugin, 'function jvb_layout_activity_is_valid('),
+    'layout mutations reject malformed node activity metadata');
 $check(str_contains($ajax, "jvb_require_content_action(\$pdo, \$uid, \$post, 'publish')"), 'publish and unpublish intersect Core publish permission');
 $check(str_contains($ajax, "'change_owner'"), 'owner changes intersect Core change-owner permission');
 $check(str_contains($ajax, '$storedDraft') && str_contains($ajax, 'jvb_layout_has_restricted_elements($storedDraft)'), 'publishing validates stored draft restrictions');
 $check(str_contains($ajax, '$revisionLayout') && str_contains($ajax, 'jvb_layout_has_restricted_elements($revisionLayout)'), 'revision restore validates stored restrictions');
 $check(str_contains($ajax, '$templateLayout') && str_contains($ajax, 'jvb_layout_has_restricted_elements($templateLayout)'), 'template retrieval hides restricted layouts');
+$check(str_contains($plugin, 'function jvb_normalize_template_layout(')
+    && str_contains($ajax, "jvb_normalize_template_layout((string)\$tpl['layout_json'], (string)\$tpl['type'])"),
+    'page and section templates retain their distinct layout shapes');
 $check(!preg_match("/===\\s*'admin'|!==\\s*'admin'/", $ajax), 'AJAX authorization has no direct legacy-admin bypass');
 $check(str_contains($builderJs, 'var framePostId = S.postId;')
     && str_contains($builderJs, 'post_id: framePostId')
@@ -210,6 +217,11 @@ $check(str_contains($frameJs, "document.createElement('button')")
     && str_contains($frameCss, 'pointer-events: auto !important')
     && str_contains($frameCss, '.jvb-row[data-jvb] > .jvb-chip { left: 58px;'),
     'canvas hierarchy chips are keyboard-accessible and occupy separate click lanes');
+$check(str_contains($builderJs, 'function renderNodeStatus(node)')
+    && str_contains($builderJs, 'node.active = input.checked')
+    && str_contains($frameJs, 'data-jvb-effective-active')
+    && str_contains($frameCss, '[data-jvb-active="false"]'),
+    'node activity controls and effective canvas annotations are packaged');
 $check(str_contains($builderJs, "window.location.origin")
     && str_contains($builderJs, 'e.source !== frame.contentWindow')
     && str_contains($frameJs, "window.location.origin")

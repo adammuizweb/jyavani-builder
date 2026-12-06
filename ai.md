@@ -35,6 +35,7 @@ Section (full-width horizontal band)
 - A **Row** has 1+ columns
 - A **Column** has 0+ elements
 - An **Element** is a leaf node (heading, button, image, etc.)
+- Every Section, Row, Column, and Element may set `"active": false` to stay editable while being omitted with all descendants from public HTML and CSS. Missing `active` defaults to `true`.
 
 ---
 
@@ -57,6 +58,7 @@ The root layout object:
 ```json
 {
   "id": "s_abc123",
+  "active": true,
   "settings": {
     "layout": "boxed",
     "min_height": "",
@@ -114,6 +116,7 @@ The root layout object:
 ```json
 {
   "id": "r_def456",
+  "active": true,
   "settings": {
     "gap": 20,
     "align": "",
@@ -144,6 +147,7 @@ The root layout object:
 ```json
 {
   "id": "c_ghi789",
+  "active": true,
   "settings": {
     "width": { "d": 50, "t": 100, "m": 100 },
     "bg_color": "",

@@ -446,6 +446,12 @@ function jvb_element_types(): array {
 
 // ---------------- Device value resolution (d → t → m inheritance) ----------------
 
+if (!function_exists('jvb_node_is_active')) {
+    function jvb_node_is_active(array $node): bool {
+        return !array_key_exists('active', $node) || $node['active'] === true;
+    }
+}
+
 function jvb_dev($val, string $device, $fallback = null) {
     if (!is_array($val)) return $val !== null && $val !== '' ? $val : $fallback;
     $order = $device === 'm' ? ['m', 't', 'd'] : ($device === 't' ? ['t', 'd'] : ['d']);
@@ -1296,7 +1302,25 @@ function jvb_render_preset_collection(PDO $pdo, array $settings, array $ctx): st
 
 // ---------------- Element renderers ----------------
 
+function jvb_render_node_context(array $node, array $ctx): ?array {
+    $ownActive = jvb_node_is_active($node);
+    $effectiveActive = $ownActive && empty($ctx['inactive_ancestor']);
+    if (!$effectiveActive && empty($ctx['canvas'])) return null;
+    $ctx['node_active'] = $ownActive;
+    $ctx['node_effective_active'] = $effectiveActive;
+    $ctx['inactive_ancestor'] = !$effectiveActive;
+    return $ctx;
+}
+
+function jvb_canvas_activity_attrs(array $ctx): string {
+    if (empty($ctx['canvas'])) return '';
+    return ' data-jvb-active="' . (!empty($ctx['node_active']) ? 'true' : 'false') . '"'
+        . ' data-jvb-effective-active="' . (!empty($ctx['node_effective_active']) ? 'true' : 'false') . '"';
+}
+
 function jvb_render_element(PDO $pdo, array $el, array $ctx): string {
+    $ctx = jvb_render_node_context($el, $ctx);
+    if ($ctx === null) return '';
     $type = (string)($el['type'] ?? '');
     $s = is_array($el['settings'] ?? null) ? $el['settings'] : [];
     $id = (string)($el['id'] ?? '');
@@ -1681,7 +1705,8 @@ function jvb_render_element(PDO $pdo, array $el, array $ctx): string {
     $align = jvb_dev($s['align'] ?? null, 'd', '');
     $wrapCls = 'jvb-el jvb-el--' . preg_replace('/[^a-z0-9_-]/', '', $type);
     if ($align !== null && in_array($align, ['left', 'center', 'right'], true)) $wrapCls .= ' jvb-ta-' . $align;
-    return '<div' . jvb_node_attrs($s, $wrapCls) . ' data-jvb="' . jvb_e($id) . '" data-jvb-type="' . jvb_e($type) . '">' . $inner . '</div>';
+    return '<div' . jvb_node_attrs($s, $wrapCls) . ' data-jvb="' . jvb_e($id) . '" data-jvb-type="' . jvb_e($type) . '"'
+        . jvb_canvas_activity_attrs($ctx) . '>' . $inner . '</div>';
 }
 
 // Dynamic posts grid element
@@ -1736,6 +1761,8 @@ function jvb_render_posts_element(PDO $pdo, array $s): string {
 // ---------------- Section / column / layout ----------------
 
 function jvb_render_column(PDO $pdo, array $col, array $ctx): string {
+    $ctx = jvb_render_node_context($col, $ctx);
+    if ($ctx === null) return '';
     $s = is_array($col['settings'] ?? null) ? $col['settings'] : [];
     $id = (string)($col['id'] ?? '');
     $els = '';
@@ -1745,10 +1772,13 @@ function jvb_render_column(PDO $pdo, array $col, array $ctx): string {
     if ($els === '' && !empty($ctx['canvas'])) {
         $els = '<div class="jvb-col__dropzone"><div class="jvb-col__empty">+ Drop elements here</div></div>';
     }
-    return '<div' . jvb_node_attrs($s, 'jvb-col') . ' data-jvb="' . jvb_e($id) . '" data-jvb-kind="col">' . $els . '</div>';
+    return '<div' . jvb_node_attrs($s, 'jvb-col') . ' data-jvb="' . jvb_e($id) . '" data-jvb-kind="col"'
+        . jvb_canvas_activity_attrs($ctx) . '>' . $els . '</div>';
 }
 
 function jvb_render_row(PDO $pdo, array $row, array $ctx): string {
+    $ctx = jvb_render_node_context($row, $ctx);
+    if ($ctx === null) return '';
     $s = is_array($row['settings'] ?? null) ? $row['settings'] : [];
     $id = (string)($row['id'] ?? '');
     $gap = (int)($s['gap'] ?? 20);
@@ -1767,10 +1797,13 @@ function jvb_render_row(PDO $pdo, array $row, array $ctx): string {
     if ($cols === '' && !empty($ctx['canvas'])) {
         $cols = '<div class="jvb-col__dropzone"><div class="jvb-col__empty">+ Drop elements here</div></div>';
     }
-    return '<div' . jvb_node_attrs($s, $rowCls) . ' data-jvb="' . jvb_e($id) . '" data-jvb-kind="row" style="--jvb-row-gap:' . $gap . 'px">' . $cols . '</div>';
+    return '<div' . jvb_node_attrs($s, $rowCls) . ' data-jvb="' . jvb_e($id) . '" data-jvb-kind="row" style="--jvb-row-gap:' . $gap . 'px"'
+        . jvb_canvas_activity_attrs($ctx) . '>' . $cols . '</div>';
 }
 
 function jvb_render_section(PDO $pdo, array $sec, array $ctx): string {
+    $ctx = jvb_render_node_context($sec, $ctx);
+    if ($ctx === null) return '';
     $s = is_array($sec['settings'] ?? null) ? $sec['settings'] : [];
     $id = (string)($sec['id'] ?? '');
     $layout = in_array($s['layout'] ?? '', ['boxed', 'full', 'stretch'], true) ? $s['layout'] : 'boxed';
@@ -1799,16 +1832,18 @@ function jvb_render_section(PDO $pdo, array $sec, array $ctx): string {
             . jvb_shape_svg((string)$sb['type'], (string)($sb['color'] ?? 'surface'), empty($sb['flip'])) . '</div>';
     }
 
-    return '<section' . jvb_node_attrs($s, 'jvb-section jvb-section--' . $layout) . ' data-jvb="' . jvb_e($id) . '" data-jvb-kind="section">'
+    return '<section' . jvb_node_attrs($s, 'jvb-section jvb-section--' . $layout) . ' data-jvb="' . jvb_e($id) . '" data-jvb-kind="section"'
+        . jvb_canvas_activity_attrs($ctx) . '>'
         . $overlay . $shapeTop
         . '<div class="jvb-section__inner' . (($innerClass = jvb_inner_class($s)) !== '' ? ' ' . jvb_e($innerClass) : '') . '">' . $rowsHtml . '</div>'
         . $shapeBottom . '</section>';
 }
 
 // Collect all generated CSS for a layout (scoped under .jvb-page).
-function jvb_layout_css(array $layout, array $tokens): string {
+function jvb_layout_css(array $layout, array $tokens, bool $includeInactive = false): string {
     $css = '';
-    $walk = function (array $node, string $kind) use (&$walk, &$css): void {
+    $walk = function (array $node, string $kind) use (&$walk, &$css, $includeInactive): void {
+        if (!$includeInactive && !jvb_node_is_active($node)) return;
         $s = is_array($node['settings'] ?? null) ? $node['settings'] : [];
         $id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($node['id'] ?? ''));
         if ($id === '') return;
@@ -1870,6 +1905,7 @@ function jvb_render_layout(PDO $pdo, array $layout, array $post = [], array $opt
         'post' => $post,
         'canvas' => !empty($opts['canvas']),
         'fallback' => !empty($opts['inline_css']),
+        'inactive_ancestor' => false,
     ];
 
     $sections = '';
@@ -1880,7 +1916,7 @@ function jvb_render_layout(PDO $pdo, array $layout, array $post = [], array $opt
         $sections = '<div class="jvb-canvas-empty"><p>This page is empty.</p><p>Drag a section layout from the left panel to start building.</p></div>';
     }
 
-    $css = jvb_tokens_css($tokens) . jvb_layout_css($layout, $tokens);
+    $css = jvb_tokens_css($tokens) . jvb_layout_css($layout, $tokens, !empty($opts['canvas']));
     $postId = (int)($post['id'] ?? 0);
 
     // Base component stylesheet, linked once per request (link-in-body is

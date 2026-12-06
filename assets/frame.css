@@ -66,6 +66,12 @@ html.jvb-frame-document body.jvb-frame--desktop .jvb-row[data-jvb] {
 .jvb-col.jvb-node-sel { outline-color: #16a34a !important; }
 .jvb-el.jvb-node-sel { outline-color: #ea580c !important; }
 
+[data-jvb-effective-active="false"] { outline-color: #e11d48; }
+[data-jvb-active="false"] > :not(.jvb-chip):not(.jvb-sec-tools):not(.jvb-row-tools):not(.jvb-col-tools) {
+  opacity: .46; filter: grayscale(.55) saturate(.45);
+}
+[data-jvb-active="false"].jvb-node-sel { outline-color: #e11d48 !important; }
+
 /* Hover label chip */
 .jvb-chip {
   position: absolute; top: 0; left: 0; z-index: 50;
@@ -81,6 +87,8 @@ html.jvb-frame-document body.jvb-frame--desktop .jvb-row[data-jvb] {
 .jvb-el[data-jvb] > .jvb-chip { left: 160px; z-index: 53; }
 .jvb-chip:hover, .jvb-chip:focus-visible { filter: brightness(.9); }
 .jvb-chip:focus-visible { outline: 3px solid rgba(255,255,255,.92); outline-offset: 2px; }
+.jvb-chip.jvb-chip--inactive { background: #be123c !important; }
+.jvb-chip.jvb-chip--own-inactive { display: block; }
 .jvb-section[data-jvb]:hover > .jvb-chip { display: block; background: #3b82f6; }
 .jvb-col[data-jvb]:hover > .jvb-chip { display: block; background: #22c55e; }
 .jvb-el[data-jvb]:hover > .jvb-chip { display: block; background: #f97316; }

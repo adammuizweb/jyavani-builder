@@ -146,6 +146,12 @@ $action = (string)($in['action'] ?? '');
 $uid = $me['uid'];
 $role = $me['role'] ?? 'editor';
 $manageAny = ($me['manage_any'] ?? false) === true;
+$normalizeInputLayout = static function ($raw): array {
+    if (!jvb_layout_activity_is_valid($raw)) {
+        jvb_json(['success' => false, 'message' => 'Invalid node activity value'], 400);
+    }
+    return jvb_normalize_layout($raw);
+};
 
 $getPost = static function (int $postId) use ($pdo, $uid, $manageAny): ?array {
     if ($postId <= 0) return null;
@@ -162,7 +168,7 @@ $getPost = static function (int $postId) use ($pdo, $uid, $manageAny): ?array {
 
 // Frame preview stash: parent posts layout, gets a key, then loads frame with it (avoids long URLs)
 if ($action === 'frame_stash') {
-    $layout = jvb_normalize_layout($in['layout'] ?? null);
+    $layout = $normalizeInputLayout($in['layout'] ?? null);
     $postId = (int)($in['post_id'] ?? 0);
     $post = $postId > 0 ? $getPost($postId) : ['type' => (string)($in['post_type'] ?? 'theme'), 'created_by' => $uid];
     if (jvb_layout_has_restricted_elements($layout) && !jvb_user_can_restricted_elements($pdo, $uid, $post)) jvb_json(['success' => false, 'message' => 'Restricted builder element'], 403);
@@ -223,7 +229,7 @@ switch ($action) {
 
     case 'save_draft': {
         $postId = (int)($in['post_id'] ?? 0);
-        $layout = jvb_normalize_layout($in['layout'] ?? null);
+        $layout = $normalizeInputLayout($in['layout'] ?? null);
         $newPost = $postId <= 0;
         $ownsTransaction = $newPost && !$pdo->inTransaction();
         // Standalone mode: create post on first save
@@ -282,7 +288,7 @@ switch ($action) {
             jvb_require_content_action($pdo, $uid, ['type' => $postType, 'created_by' => $uid], 'create');
             jvb_require_content_action($pdo, $uid, ['type' => $postType, 'created_by' => $uid], 'publish');
             if (!isset($in['layout'])) jvb_json(['success' => false, 'message' => 'Layout required'], 400);
-            $newLayout = jvb_normalize_layout($in['layout']);
+            $newLayout = $normalizeInputLayout($in['layout']);
             if (jvb_layout_has_restricted_elements($newLayout) && !jvb_user_can_restricted_elements($pdo, $uid, ['type' => $postType, 'created_by' => $uid])) jvb_json(['success' => false, 'message' => 'Restricted builder element'], 403);
         } else {
             $post = $getPost($postId);
@@ -308,7 +314,7 @@ switch ($action) {
             }
             // Publish current editor state if provided, else stored draft.
             if (isset($in['layout'])) {
-                $layout = jvb_normalize_layout($in['layout']);
+                $layout = $normalizeInputLayout($in['layout']);
                 if (jvb_layout_has_restricted_elements($layout) && !jvb_user_can_restricted_elements($pdo, $uid, $post)) jvb_json(['success' => false, 'message' => 'Restricted builder element'], 403);
                 jvb_save_draft($pdo, (int)$post['id'], $layout, $uid);
             }
@@ -438,7 +444,7 @@ switch ($action) {
 
     case 'render': {
         // Server-render an arbitrary layout (used for canvas refresh & template preview)
-        $layout = jvb_normalize_layout($in['layout'] ?? null);
+        $layout = $normalizeInputLayout($in['layout'] ?? null);
         if (jvb_layout_has_restricted_elements($layout) && !jvb_user_can_restricted_elements($pdo, $uid)) jvb_json(['success' => false, 'message' => 'Restricted builder element'], 403);
         $html = jvb_render_layout($pdo, $layout, [], ['canvas' => true]);
         jvb_json(['success' => true, 'html' => $html]);
@@ -529,7 +535,7 @@ switch ($action) {
     case 'template_get': {
         $tpl = jvb_get_template($pdo, (int)($in['template_id'] ?? 0));
         if ($tpl === null) jvb_json(['success' => false, 'message' => 'Template not found'], 404);
-        $templateLayout = jvb_normalize_layout((string)$tpl['layout_json']);
+        $templateLayout = jvb_normalize_template_layout((string)$tpl['layout_json'], (string)$tpl['type']);
         if (jvb_layout_has_restricted_elements($templateLayout) && !jvb_user_can_restricted_elements($pdo, $uid)) jvb_json(['success' => false, 'message' => 'Template not found'], 404);
         jvb_json(['success' => true, 'template' => [
             'id' => (int)$tpl['id'],
@@ -544,7 +550,9 @@ switch ($action) {
         $type = in_array($in['type'] ?? '', ['section', 'page'], true) ? $in['type'] : 'section';
         $layout = $in['layout'] ?? null;
         if ($title === '' || !is_array($layout)) jvb_json(['success' => false, 'message' => 'Title and layout required'], 400);
-        if (jvb_layout_has_restricted_elements(jvb_normalize_layout($layout)) && !jvb_user_can_restricted_elements($pdo, $uid)) jvb_json(['success' => false, 'message' => 'Restricted builder element'], 403);
+        if (!jvb_layout_activity_is_valid($layout)) jvb_json(['success' => false, 'message' => 'Invalid node activity value'], 400);
+        $layout = jvb_normalize_template_layout($layout, $type);
+        if (jvb_layout_has_restricted_elements($layout) && !jvb_user_can_restricted_elements($pdo, $uid)) jvb_json(['success' => false, 'message' => 'Restricted builder element'], 403);
         $templateId = isset($in['template_id']) ? (int)$in['template_id'] : null;
         if ($templateId !== null && $templateId > 0) {
             $existing = jvb_get_template($pdo, $templateId);
